@@ -41,7 +41,7 @@ module.exports = NodeHelper.create({
     const { requestId, count, intervalMinutes } = payload
     Log.log(`MMM-Rain-Map-OGD: MeteoSwiss frames requested (${count} frames, every ${intervalMinutes} min)`)
     try {
-      const result = await this.meteoswiss.getFrames(Math.max(1, count || 6), intervalMinutes || 10)
+      const result = await this.meteoswiss.getFrames(count === -1 ? 12 : Math.max(1, count || 6), intervalMinutes || 10)
       const last = result.frames.at(-1)
       Log.log(
         `MMM-Rain-Map-OGD: ${result.frames.length} MeteoSwiss frames ready` +

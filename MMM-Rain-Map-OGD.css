@@ -59,6 +59,10 @@
   position: relative;
 }
 
+.rain-map-frame {
+  position: relative;
+}
+
 .rain-map-attribution {
   position: absolute;
   right: 0;

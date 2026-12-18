@@ -227,7 +227,12 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
     const mapDiv = document.createElement('div')
     mapDiv.style.height = this.config.mapHeight
     mapDiv.style.width = this.config.mapWidth
-    app.appendChild(mapDiv)
+    // The frame keeps the attribution in the corner of the map, also with content below the map
+    const mapFrame = document.createElement('div')
+    mapFrame.classList.add('rain-map-frame')
+    mapFrame.style.width = this.config.mapWidth
+    mapFrame.appendChild(mapDiv)
+    app.appendChild(mapFrame)
 
     // Data source attribution (required by the open data terms of MeteoSwiss and DWD)
     if (this.config.showAttribution) {
@@ -238,7 +243,7 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
         sources.push(radarProviders.dwd.attribution)
       }
       attributionDiv.textContent = `${sources.join(' | ')} | Map: © OpenStreetMap`
-      app.appendChild(attributionDiv)
+      mapFrame.appendChild(attributionDiv)
     }
 
     // Hourly local forecast below the map

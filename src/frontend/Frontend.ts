@@ -1,7 +1,14 @@
 import * as L from 'leaflet'
 import * as Log from 'logger'
-import { changeSubstituteModuleVisibility, getIconColor, rainConditions, sanitizeAndFilterFrames } from './Utils'
+import {
+  changeSubstituteModuleVisibility,
+  getIconColor,
+  rainConditions,
+  sanitizeAndFilterFrames,
+  RainFrame
+} from './Utils'
 import { calculateRetryDelay } from './Retry'
+import { DWD_WMS_URL, dwdTimeframes } from './Dwd'
 import { Config } from '../types/Config'
 import { WeatherPayload, CurrentWeatherPayload, OpenWeatherPayload } from '../types/MagicMirror'
 
@@ -11,14 +18,39 @@ const radarProviders = {
   rainviewer: {
     apiUrl: 'https://api.rainviewer.com/public/weather-maps.json',
     tileUrl: 'https://tilecache.rainviewer.com',
-    maxZoom: 7
+    maxZoom: 7,
+    attribution: 'Radar: RainViewer'
   },
   librewxr: {
     apiUrl: 'https://api.librewxr.net/public/weather-maps.json',
     tileUrl: 'https://api.librewxr.net',
-    maxZoom: Infinity
+    maxZoom: Infinity,
+    attribution: 'Radar: LibreWXR'
+  },
+  // Open Government Data: rendered by node_helper.js from the official radar files
+  meteoswiss: {
+    apiUrl: '',
+    tileUrl: '',
+    maxZoom: Infinity,
+    attribution: 'Source: MeteoSwiss'
+  },
+  // Open Government Data: WMS of Deutscher Wetterdienst
+  dwd: {
+    apiUrl: '',
+    tileUrl: DWD_WMS_URL,
+    maxZoom: Infinity,
+    attribution: 'Quelle: Deutscher Wetterdienst'
   }
 } as const
+
+interface HelperFramesPayload {
+  requestId: string
+  ok: boolean
+  error?: string
+  bounds?: [[number, number], [number, number]] | null
+  attribution?: string
+  frames?: { time: number; url: string }[]
+}
 
 function getRadarProvider(config: Config) {
   const provider = config.provider || 'rainviewer'
@@ -36,7 +68,7 @@ function getRadarProvider(config: Config) {
   return defaults
 }
 
-Module.register<Config>('MMM-RAIN-MAP', {
+Module.register<Config>('MMM-Rain-Map-OGD', {
   defaults: {
     provider: 'rainviewer',
     animationSpeedMs: 800,
@@ -72,7 +104,11 @@ Module.register<Config>('MMM-RAIN-MAP', {
     radarOpacity: 1,
     timeFormat: config.timeFormat || 24,
     timezone: null,
-    updateIntervalInSeconds: 600
+    updateIntervalInSeconds: 600,
+    frameIntervalMinutes: 10, // Used by meteoswiss and dwd, which publish every 5 minutes
+    showAttribution: true,
+    dwdLayer: 'dwd:Radar_rv_product_1x1km_ger',
+    dwdDelayMinutes: 10
   },
 
   /**
@@ -113,11 +149,14 @@ Module.register<Config>('MMM-RAIN-MAP', {
     timeframes: [],
     retryCount: 0,
     nextRetryDelay: 0,
-    isHiddenDueToNoRain: false
+    isHiddenDueToNoRain: false,
+    imageBounds: null,
+    helperRequestId: 0,
+    pendingHelper: null
   },
 
   getStyles() {
-    return ['font-awesome.css', 'leaflet.css', 'MMM-RAIN-MAP.css']
+    return ['font-awesome.css', 'leaflet.css', 'MMM-Rain-Map-OGD.css']
   },
 
   getDom() {
@@ -160,6 +199,14 @@ Module.register<Config>('MMM-RAIN-MAP', {
     mapDiv.style.width = this.config.mapWidth
     app.appendChild(mapDiv)
 
+    // Data source attribution (required by the open data terms of MeteoSwiss and DWD)
+    if (this.config.showAttribution) {
+      const attributionDiv = document.createElement('div')
+      attributionDiv.classList.add('rain-map-attribution')
+      attributionDiv.textContent = `${getRadarProvider(this.config).attribution} | Map: © OpenStreetMap`
+      app.appendChild(attributionDiv)
+    }
+
     // Temporary add app-wrapper to body, otherwise leaflet won't initialize correctly
     document.body.appendChild(app)
 
@@ -195,13 +242,16 @@ Module.register<Config>('MMM-RAIN-MAP', {
 
   start() {
     this.runtimeData.radarLayers = new Map()
+    this.runtimeData.pendingHelper = new Map()
 
     if ((this.config.substitudeModules?.length || 0) > 0 && (this.config.substituteModules?.length || 0) === 0) {
-      Log.warn('MMM-RAIN-MAP: config key "substitudeModules" is deprecated. Please use "substituteModules" instead.')
+      Log.warn(
+        'MMM-Rain-Map-OGD: config key "substitudeModules" is deprecated. Please use "substituteModules" instead.'
+      )
     }
     if ((this.config.substitudeModules?.length || 0) > 0 && (this.config.substituteModules?.length || 0) > 0) {
       Log.warn(
-        'MMM-RAIN-MAP: Both "substituteModules" and deprecated "substitudeModules" are set. Using "substituteModules".'
+        'MMM-Rain-Map-OGD: Both "substituteModules" and deprecated "substitudeModules" are set. Using "substituteModules".'
       )
     }
 
@@ -209,23 +259,23 @@ Module.register<Config>('MMM-RAIN-MAP', {
     const configuredColorScheme = this.config.colorScheme
     if (radarProvider === radarProviders.rainviewer && configuredColorScheme !== 2) {
       Log.warn(
-        `MMM-RAIN-MAP: colorScheme ${configuredColorScheme} is ignored for RainViewer free API. Using colorScheme 2 (Universal Blue).`
+        `MMM-Rain-Map-OGD: colorScheme ${configuredColorScheme} is ignored for RainViewer free API. Using colorScheme 2 (Universal Blue).`
       )
       this.config.colorScheme = 2
     }
 
     if (!Number.isFinite(this.config.radarOpacity)) {
-      Log.warn('MMM-RAIN-MAP: radarOpacity must be a number between 0 and 1. Using the default value 1.')
+      Log.warn('MMM-Rain-Map-OGD: radarOpacity must be a number between 0 and 1. Using the default value 1.')
       this.config.radarOpacity = 1
     } else if (this.config.radarOpacity < 0 || this.config.radarOpacity > 1) {
-      Log.warn(`MMM-RAIN-MAP: radarOpacity ${this.config.radarOpacity} is outside the range 0-1. Clamping it.`)
+      Log.warn(`MMM-Rain-Map-OGD: radarOpacity ${this.config.radarOpacity} is outside the range 0-1. Clamping it.`)
       this.config.radarOpacity = Math.min(1, Math.max(0, this.config.radarOpacity))
     }
 
     // Warn about forecast unavailability once at startup
     if (radarProvider === radarProviders.rainviewer && this.config.maxForecastFrames > 0) {
       Log.warn(
-        'MMM-RAIN-MAP: Forecast frames are currently unavailable. ' +
+        'MMM-Rain-Map-OGD: Forecast frames are currently unavailable. ' +
           "RainViewer's free API no longer provides forecast/nowcast data. " +
           'Set maxForecastFrames to 0 to suppress this warning.'
       )
@@ -234,14 +284,14 @@ Module.register<Config>('MMM-RAIN-MAP', {
     const maxZoom = radarProvider.maxZoom
     if (maxZoom !== Infinity && this.config.defaultZoomLevel > maxZoom) {
       Log.warn(
-        `MMM-RAIN-MAP: defaultZoomLevel ${this.config.defaultZoomLevel} exceeds the maximum zoom level supported by the RainViewer radar tile API (${maxZoom}). Clamping to ${maxZoom}.`
+        `MMM-Rain-Map-OGD: defaultZoomLevel ${this.config.defaultZoomLevel} exceeds the maximum zoom level supported by the RainViewer radar tile API (${maxZoom}). Clamping to ${maxZoom}.`
       )
       this.config.defaultZoomLevel = maxZoom
     }
     for (const position of this.config.mapPositions) {
       if (maxZoom !== Infinity && position.zoom !== undefined && position.zoom > maxZoom) {
         Log.warn(
-          `MMM-RAIN-MAP: zoom ${position.zoom} in mapPositions exceeds the maximum zoom level supported by the RainViewer radar tile API (${maxZoom}). Clamping to ${maxZoom}.`
+          `MMM-Rain-Map-OGD: zoom ${position.zoom} in mapPositions exceeds the maximum zoom level supported by the RainViewer radar tile API (${maxZoom}). Clamping to ${maxZoom}.`
         )
         position.zoom = maxZoom
       }
@@ -371,7 +421,48 @@ Module.register<Config>('MMM-RAIN-MAP', {
 
     try {
       const radarProvider = getRadarProvider(this.config)
-      const response = await fetch(radarProvider.apiUrl, {
+      const provider = this.config.provider || 'rainviewer'
+
+      let historyFrames: RainFrame[]
+      let forecastFrames: RainFrame[]
+      if (provider === 'meteoswiss') {
+        const result: HelperFramesPayload = await this.requestHelperFrames()
+        if (!result.ok || !result.bounds) {
+          Log.error('MMM-Rain-Map-OGD: MeteoSwiss frames unavailable', result.error)
+          return
+        }
+        this.runtimeData.imageBounds = result.bounds
+        historyFrames = (result.frames || []).map((f: { time: number; url: string }) => ({ time: f.time, path: f.url }))
+        forecastFrames = []
+      } else if (provider === 'dwd') {
+        ;({ historyFrames, forecastFrames } = dwdTimeframes(
+          this.config.maxHistoryFrames,
+          this.config.maxForecastFrames,
+          this.config.frameIntervalMinutes,
+          this.config.dwdDelayMinutes
+        ))
+      } else {
+        const fetched = await this.fetchTileFrames(radarProvider.apiUrl)
+        if (!fetched) {
+          return
+        }
+        ;({ historyFrames, forecastFrames } = fetched)
+      }
+      this.applyFrames(historyFrames, forecastFrames, radarProvider.tileUrl, provider)
+    } catch (err) {
+      // Ignore abort errors (expected when suspend() is called)
+      if (err instanceof Error && err.name === 'AbortError') {
+        return
+      }
+      this.runtimeData.retryCount = 0
+      this.runtimeData.nextRetryDelay = 0
+      Log.error('Error fetching radar data', err)
+    }
+  },
+
+  async fetchTileFrames(apiUrl: string): Promise<{ historyFrames: RainFrame[]; forecastFrames: RainFrame[] } | null> {
+    {
+      const response = await fetch(apiUrl, {
         signal: this.runtimeData.abortController.signal,
         cache: 'no-store'
       })
@@ -385,21 +476,80 @@ Module.register<Config>('MMM-RAIN-MAP', {
         Log.warn(
           `Rate limited (429). Retry attempt ${this.runtimeData.retryCount} in ${this.runtimeData.nextRetryDelay}ms`
         )
-        return
+        return null
       }
 
       this.runtimeData.retryCount = 0
       this.runtimeData.nextRetryDelay = 0
 
       if (!response.ok) {
-        Log.error('Error fetching RainViewer timeframes', response.statusText)
-        return
+        Log.error('Error fetching radar timeframes', response.statusText)
+        return null
       }
 
       const results = await response.json()
 
       // Sanitize and filter new frames
-      const { historyFrames, forecastFrames } = sanitizeAndFilterFrames(results, this.config)
+      return sanitizeAndFilterFrames(results, this.config)
+    }
+  },
+
+  createRadarLayer(timeframe: RainFrame, tileUrl: string, provider: string, opacity: number): L.Layer {
+    if (provider === 'meteoswiss' && this.runtimeData.imageBounds) {
+      return new L.ImageOverlay(timeframe.path, this.runtimeData.imageBounds, { opacity, zIndex: 2 })
+    }
+    if (provider === 'dwd') {
+      return new L.TileLayer.WMS(tileUrl, {
+        layers: this.config.dwdLayer,
+        format: 'image/png',
+        transparent: true,
+        version: '1.3.0',
+        tileSize: 256,
+        opacity,
+        zIndex: 2,
+        time: timeframe.path
+      } as L.WMSOptions)
+    }
+    return new L.TileLayer(`${tileUrl}${timeframe.path}/256/{z}/{x}/{y}/${this.config.colorScheme}/1_1.png`, {
+      tileSize: 256,
+      opacity,
+      zIndex: 2
+    })
+  },
+
+  requestHelperFrames(): Promise<HelperFramesPayload> {
+    const requestId = `${this.identifier}-${++this.runtimeData.helperRequestId}`
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.runtimeData.pendingHelper.delete(requestId)
+        resolve({ requestId, ok: false, error: 'timeout' })
+      }, 120000)
+      this.runtimeData.pendingHelper.set(requestId, (payload: HelperFramesPayload) => {
+        clearTimeout(timer)
+        resolve(payload)
+      })
+      this.sendSocketNotification('RAINMAP_OGD_FRAMES_REQUEST', {
+        provider: 'meteoswiss',
+        requestId,
+        count: this.config.maxHistoryFrames,
+        intervalMinutes: this.config.frameIntervalMinutes
+      })
+    })
+  },
+
+  socketNotificationReceived(notification: string, payload: HelperFramesPayload) {
+    if (notification !== 'RAINMAP_OGD_FRAMES' || !payload?.requestId) {
+      return
+    }
+    const callback = this.runtimeData.pendingHelper?.get(payload.requestId)
+    if (callback) {
+      this.runtimeData.pendingHelper.delete(payload.requestId)
+      callback(payload)
+    }
+  },
+
+  applyFrames(historyFrames: RainFrame[], forecastFrames: RainFrame[], tileUrl: string, provider: string) {
+    {
       this.runtimeData.numHistoryFrames = historyFrames.length
       this.runtimeData.numForecastFrames = forecastFrames.length
       this.runtimeData.timeframes = [...historyFrames, ...forecastFrames]
@@ -428,13 +578,11 @@ Module.register<Config>('MMM-RAIN-MAP', {
 
       // Add new radar layers
       for (const timeframe of this.runtimeData.timeframes) {
-        const radarLayer = new L.TileLayer(
-          `${radarProvider.tileUrl}${timeframe.path}/256/{z}/{x}/{y}/${this.config.colorScheme}/1_1.png`,
-          {
-            tileSize: 256,
-            opacity: timeframe.time === this.runtimeData.timeframes[0].time ? this.config.radarOpacity : 0.001,
-            zIndex: 2
-          }
+        const radarLayer = this.createRadarLayer(
+          timeframe,
+          tileUrl,
+          provider,
+          timeframe.time === this.runtimeData.timeframes[0].time ? this.config.radarOpacity : 0.001
         )
         this.runtimeData.radarLayers.set(timeframe.time, radarLayer)
         if (!this.runtimeData.map.hasLayer(radarLayer)) {
@@ -453,15 +601,7 @@ Module.register<Config>('MMM-RAIN-MAP', {
         }%, var(--color-forecast) ${forecastPart}%)`
       }
 
-      Log.log('Done processing latest RainViewer API request.')
-    } catch (err) {
-      // Ignore abort errors (expected when suspend() is called)
-      if (err instanceof Error && err.name === 'AbortError') {
-        return
-      }
-      this.runtimeData.retryCount = 0
-      this.runtimeData.nextRetryDelay = 0
-      Log.error('Error fetching RainViewer data', err)
+      Log.log(`MMM-Rain-Map-OGD: loaded ${this.runtimeData.timeframes.length} ${provider} frames.`)
     }
   },
 
@@ -496,7 +636,7 @@ Module.register<Config>('MMM-RAIN-MAP', {
     try {
       this.dispatchNotification(notificationIdentifier, payload)
     } catch (err) {
-      Log.error(`MMM-RAIN-MAP: Failed to handle notification "${notificationIdentifier}"`, err)
+      Log.error(`MMM-Rain-Map-OGD: Failed to handle notification "${notificationIdentifier}"`, err)
     }
   },
 

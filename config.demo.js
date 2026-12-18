@@ -1,5 +1,5 @@
 /**
- * Demo configuration for MMM-RAIN-MAP module development
+ * Demo configuration for MMM-Rain-Map-OGD module development
  * This config is used for testing the module in isolation
  *
  * Usage: node --run demo
@@ -26,7 +26,7 @@ const config = {
     },
 
     {
-      module: 'MMM-RAIN-MAP',
+      module: 'MMM-Rain-Map-OGD',
       header: 'RainViewer',
       position: 'top_left',
       config: {
@@ -35,7 +35,30 @@ const config = {
       }
     },
     {
-      module: 'MMM-RAIN-MAP',
+      module: 'MMM-Rain-Map-OGD',
+      header: 'MeteoSwiss',
+      position: 'bottom_left',
+      config: {
+        provider: 'meteoswiss',
+        maxHistoryFrames: 6,
+        frameIntervalMinutes: 10,
+        mapPositions: [{ lat: 47.48, lng: 8.21, zoom: 8 }],
+        markers: [{ lat: 47.48, lng: 8.21, color: 'red' }]
+      }
+    },
+    {
+      module: 'MMM-Rain-Map-OGD',
+      header: 'DWD',
+      position: 'bottom_right',
+      config: {
+        provider: 'dwd',
+        maxHistoryFrames: 6,
+        maxForecastFrames: 6,
+        mapPositions: [{ lat: 49.41, lng: 8.717, zoom: 6 }]
+      }
+    },
+    {
+      module: 'MMM-Rain-Map-OGD',
       header: 'LibreWXR',
       position: 'top_right',
       config: {

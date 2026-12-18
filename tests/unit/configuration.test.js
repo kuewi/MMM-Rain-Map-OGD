@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 /**
- * Unit tests for MMM-RAIN-MAP configuration defaults and validation
+ * Unit tests for MMM-Rain-Map-OGD configuration defaults and validation
  *
  * Tests verify the default configuration values match expectations
  * and are set to reasonable values to avoid API rate limiting.
@@ -45,7 +45,7 @@ function extractDefaults() {
 
 const defaults = extractDefaults()
 
-describe('MMM-RAIN-MAP Configuration', () => {
+describe('MMM-Rain-Map-OGD Configuration', () => {
   describe('Default Values', () => {
     test('defaults were extracted from source', () => {
       assert.ok(defaults, 'Defaults should be extracted')

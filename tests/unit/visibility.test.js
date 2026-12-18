@@ -6,7 +6,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 /**
- * Unit tests for MMM-RAIN-MAP visibility logic (displayHoursBeforeRain feature)
+ * Unit tests for MMM-Rain-Map-OGD visibility logic (displayHoursBeforeRain feature)
  *
  * These tests verify that the module correctly shows/hides itself based on rain predictions
  * and that it properly tracks its visibility state independently of external module managers
@@ -144,7 +144,7 @@ function notificationReceived(module, notificationIdentifier, payload) {
   try {
     module.dispatchNotification(notificationIdentifier, payload)
   } catch (err) {
-    Log.error(`MMM-RAIN-MAP: Failed to handle notification "${notificationIdentifier}"`, err)
+    Log.error(`MMM-Rain-Map-OGD: Failed to handle notification "${notificationIdentifier}"`, err)
   }
 }
 
@@ -361,7 +361,7 @@ describe('notificationReceived', () => {
 
     assert.deepEqual(errors, [
       {
-        message: 'MMM-RAIN-MAP: Failed to handle notification "WEATHER_UPDATED"',
+        message: 'MMM-Rain-Map-OGD: Failed to handle notification "WEATHER_UPDATED"',
         error: dispatchError
       }
     ])

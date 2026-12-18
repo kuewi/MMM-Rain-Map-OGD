@@ -5,7 +5,7 @@ import tseslint from 'typescript-eslint'
 
 export default defineConfig(
   // Build artifacts and generated files
-  globalIgnores(['MMM-RAIN-MAP.js', 'node_helper.js', 'config.demo.js', 'changelog.config.js', 'leaflet.css']),
+  globalIgnores(['MMM-Rain-Map-OGD.js', 'config.demo.js', 'changelog.config.js', 'leaflet.css']),
 
   // TypeScript source files
   {
@@ -21,6 +21,23 @@ export default defineConfig(
     },
     rules: {
       '@typescript-eslint/no-extraneous-class': 'off'
+    }
+  },
+
+  // Backend (node_helper and radar sources)
+  {
+    files: ['node_helper.js', 'backend/**/*.js'],
+    extends: [eslint.configs.recommended],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: {
+        require: 'readonly',
+        module: 'writable',
+        process: 'readonly',
+        Buffer: 'readonly',
+        console: 'readonly',
+        globalThis: 'readonly'
+      }
     }
   },
 

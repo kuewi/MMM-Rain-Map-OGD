@@ -1,6 +1,7 @@
 # The MIT License (MIT)
 
-Copyright © 2021 Jalibu
+Copyright © 2021 Jalibu (original MMM-RAIN-MAP)
+Copyright © 2026 Stefan Küng (kuewi), MMM-Rain-Map-OGD modifications
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

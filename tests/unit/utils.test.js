@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 /**
- * Unit tests for MMM-RAIN-MAP utility functions
+ * Unit tests for MMM-Rain-Map-OGD utility functions
  *
  * These tests verify the actual functions from Utils.ts by parsing
  * and evaluating the TypeScript source code directly.

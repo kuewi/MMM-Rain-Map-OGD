@@ -12,7 +12,7 @@ const bannerText = `/* eslint-disable */
   ${pkg.description}
   Please submit bugs at ${pkg.bugs.url}
 
-  (c) ${pkg.author ? pkg.author : pkg.contributors}
+  (c) ${pkg.author}, based on MMM-RAIN-MAP (c) Jan Litzenburger
   Licence: ${pkg.license}
 
   This file is auto-generated. Do not edit.

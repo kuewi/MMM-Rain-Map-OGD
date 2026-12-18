@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.0.0] MMM-Rain-Map-OGD (2026-12-18)
+
+First release of the fork [MMM-Rain-Map-OGD](https://github.com/kuewi/MMM-Rain-Map-OGD), based on MMM-RAIN-MAP 3.3.0 by Jalibu.
+
+### Added
+
+- Provider `meteoswiss`: official MeteoSwiss radar (Open Government Data, product RZC), rendered in the backend and kept in memory
+- Provider `dwd`: radar composite of Deutscher Wetterdienst via WMS, including nowcast frames
+- Options `frameIntervalMinutes`, `showAttribution`, `dwdLayer`, `dwdDelayMinutes`
+- Data source attribution on the map
+
+### Changed
+
+- Module renamed to `MMM-Rain-Map-OGD` (folder, files and module name)
+
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
 ## [3.3.0](https://github.com/jalibu/MMM-RAIN-MAP/compare/v3.2.0...v3.3.0) (2026-10-20)

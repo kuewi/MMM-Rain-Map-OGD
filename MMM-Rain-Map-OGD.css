@@ -54,3 +54,19 @@
 .rain-map-wrapper.inverted-colors .leaflet-tile-pane .leaflet-layer:first-child {
   filter: invert(100%) hue-rotate(180deg);
 }
+
+.rain-map-wrapper {
+  position: relative;
+}
+
+.rain-map-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 999;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #000;
+  background: rgb(255 255 255 / 70%);
+}

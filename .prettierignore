@@ -1,3 +1,4 @@
 CHANGELOG.md
 leaflet.css
-MMM-RAIN-MAP.js
+MMM-Rain-Map-OGD.js
+tests/fixtures/*.h5

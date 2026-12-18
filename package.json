@@ -1,12 +1,12 @@
 {
-  "name": "mmm-rain-map",
-  "version": "3.3.0",
-  "description": "A Rain Radar Map based on the Rainviewer API for the MagicMirror² platform.",
+  "name": "mmm-rain-map-ogd",
+  "version": "1.0.0",
+  "description": "Rain radar map for MagicMirror² with official open government radar data (MeteoSwiss, DWD) and RainViewer/LibreWXR. Fork of MMM-RAIN-MAP.",
   "type": "commonjs",
-  "main": "MMM-RAIN-MAP.js",
+  "main": "MMM-Rain-Map-OGD.js",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/jalibu/MMM-RAIN-MAP.git"
+    "url": "git+https://github.com/kuewi/MMM-Rain-Map-OGD.git"
   },
   "keywords": [
     "magicmirror",
@@ -15,17 +15,23 @@
     "leaflet",
     "map",
     "radar",
-    "clouds"
+    "clouds",
+    "meteoswiss",
+    "dwd",
+    "open-government-data",
+    "ogd",
+    "switzerland",
+    "germany"
   ],
-  "author": "Jan.Litzenburger@gmail.com",
+  "author": "Stefan Küng (kuewi)",
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/jalibu/MMM-RAIN-MAP/issues"
+    "url": "https://github.com/kuewi/MMM-Rain-Map-OGD/issues"
   },
-  "homepage": "https://github.com/jalibu/MMM-RAIN-MAP#readme",
+  "homepage": "https://github.com/kuewi/MMM-Rain-Map-OGD#readme",
   "scripts": {
     "build": "rollup -c && cp node_modules/leaflet/dist/leaflet.css leaflet.css",
-    "demo": "cd ../../ && MM_CONFIG_FILE=modules/MMM-RAIN-MAP/config.demo.js node --run start:dev",
+    "demo": "cd ../../ && MM_CONFIG_FILE=modules/MMM-Rain-Map-OGD/config.demo.js node --run start:dev",
     "dev": "rollup -c --sourcemap=inline",
     "dev:watch": "node --run dev -- --watch",
     "prepare": "simple-git-hooks || exit 0",
@@ -66,5 +72,12 @@
   },
   "allowScripts": {
     "simple-git-hooks@2.14.0": true
-  }
+  },
+  "dependencies": {
+    "h5wasm": "^0.11.1",
+    "pngjs": "^7.0.0"
+  },
+  "contributors": [
+    "Jan Litzenburger <Jan.Litzenburger@gmail.com> (original MMM-RAIN-MAP)"
+  ]
 }

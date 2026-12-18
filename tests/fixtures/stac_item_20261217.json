@@ -1,0 +1,22 @@
+{
+  "id": "20261217-ch",
+  "type": "Feature",
+  "assets": {
+    "rzc263512340vl.001.h5": {
+      "href": "https://data.geo.admin.ch/ch.meteoschweiz.ogd-radar-precip/20261217-ch/rzc263512340vl.001.h5",
+      "type": "application/x-hdf5"
+    },
+    "rzc263512345vl.001.h5": {
+      "href": "https://data.geo.admin.ch/ch.meteoschweiz.ogd-radar-precip/20261217-ch/rzc263512345vl.001.h5",
+      "type": "application/x-hdf5"
+    },
+    "rzc263512350vl.001.h5": {
+      "href": "https://data.geo.admin.ch/ch.meteoschweiz.ogd-radar-precip/20261217-ch/rzc263512350vl.001.h5",
+      "type": "application/x-hdf5"
+    },
+    "tzc263512350vl.801.h5": {
+      "href": "https://data.geo.admin.ch/ch.meteoschweiz.ogd-radar-precip/20261217-ch/tzc263512350vl.801.h5",
+      "type": "application/x-hdf5"
+    }
+  }
+}

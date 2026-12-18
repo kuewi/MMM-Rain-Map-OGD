@@ -1,5 +1,5 @@
 export interface Config {
-  provider?: 'rainviewer' | 'librewxr'
+  provider?: 'rainviewer' | 'librewxr' | 'meteoswiss' | 'dwd'
   providerUrl?: string
   animationSpeedMs: number
   colorizeTime: boolean
@@ -25,6 +25,10 @@ export interface Config {
   timeFormat: number
   timezone: string | null
   updateIntervalInSeconds: number
+  frameIntervalMinutes: number
+  showAttribution: boolean
+  dwdLayer: string
+  dwdDelayMinutes: number
 }
 
 export interface Marker {

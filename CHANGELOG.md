@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0] MMM-Rain-Map-OGD (2026-12-18)
+
+### Added
+
+- Option `forecastProvider: 'dwd'`: DWD nowcast (up to 2 h) after the MeteoSwiss frames
+- Option `localForecast`: hourly precipitation bars for one place from the MeteoSwiss local forecast (Open Government Data), with 10-90 % range
+- `tools/selftest-local.js` to check the local forecast on the device
+- English and German translations
+- `ROADMAP.md` with the plan for the MeteoSwiss nowcasting successor
+
 ## [1.0.0] MMM-Rain-Map-OGD (2026-12-18)
 
 First release of the fork [MMM-Rain-Map-OGD](https://github.com/kuewi/MMM-Rain-Map-OGD), based on MMM-RAIN-MAP 3.3.0 by Jalibu.

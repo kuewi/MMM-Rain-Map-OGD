@@ -1,6 +1,6 @@
 {
   "name": "mmm-rain-map-ogd",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Rain radar map for MagicMirror² with official open government radar data (MeteoSwiss, DWD) and RainViewer/LibreWXR. Fork of MMM-RAIN-MAP.",
   "type": "commonjs",
   "main": "MMM-Rain-Map-OGD.js",

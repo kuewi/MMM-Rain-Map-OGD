@@ -38,7 +38,11 @@ export default defineConfig(
         console: 'readonly',
         globalThis: 'readonly',
         fetch: 'readonly',
-        AbortSignal: 'readonly'
+        AbortSignal: 'readonly',
+        AbortController: 'readonly',
+        TextDecoder: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly'
       }
     }
   },
@@ -54,7 +58,9 @@ export default defineConfig(
         __dirname: 'readonly',
         __filename: 'readonly',
         setTimeout: 'readonly',
-        clearTimeout: 'readonly'
+        clearTimeout: 'readonly',
+        TextEncoder: 'readonly',
+        Response: 'readonly'
       }
     }
   }

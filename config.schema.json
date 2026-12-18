@@ -161,6 +161,26 @@
       "type": "integer",
       "minimum": 0,
       "description": "Delay of the newest DWD frame behind real time"
+    },
+    "forecastProvider": {
+      "type": ["string", "null"],
+      "enum": ["dwd", null],
+      "description": "Forecast frames appended after the MeteoSwiss frames"
+    },
+    "localForecast": {
+      "type": ["object", "null"],
+      "description": "Hourly MeteoSwiss local forecast for one point below the map",
+      "properties": {
+        "postalCode": { "type": ["integer", "string"] },
+        "pointName": { "type": "string" },
+        "pointId": { "type": ["integer", "string"] },
+        "pointTypeId": { "type": ["integer", "string"], "enum": [1, 2, 3, "1", "2", "3"] },
+        "hours": { "type": "integer", "minimum": 1, "maximum": 24 },
+        "showRange": { "type": "boolean" },
+        "updateIntervalMinutes": { "type": "integer", "minimum": 5 },
+        "minScaleMm": { "type": "number", "exclusiveMinimum": 0 },
+        "title": { "type": "string" }
+      }
     }
   }
 }

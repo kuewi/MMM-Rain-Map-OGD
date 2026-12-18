@@ -177,4 +177,16 @@ describe('DWD timeframes', () => {
     assert.equal(forecastFrames.length, 4)
     assert.equal(forecastFrames.at(-1).path, '2026-12-18T01:45:00.000Z')
   })
+
+  test('forecast after MeteoSwiss continues from its newest frame', () => {
+    const { dwdForecastAfter } = loadDwd()
+    const newestMeteoSwiss = Date.UTC(2026, 11, 17, 23, 40)
+    const frames = dwdForecastAfter(newestMeteoSwiss, 100, 10, 10, now)
+    assert.equal(frames[0].path, '2026-12-17T23:50:00.000Z')
+    // DWD nowcast ends two hours after its newest analysis (23:45)
+    assert.equal(frames.at(-1).path, '2026-12-18T01:40:00.000Z')
+    assert.equal(frames.length, 12)
+    assert.equal(dwdForecastAfter(newestMeteoSwiss, 3, 30, 10, now).length, 3)
+    assert.equal(dwdForecastAfter(newestMeteoSwiss, 0, 10, 10, now).length, 0)
+  })
 })

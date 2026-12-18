@@ -32,6 +32,8 @@ export function getIconColor(marker: Marker): string {
 export interface RainFrame {
   time: number
   path: string
+  /** Layer type when it differs from the main provider, e.g. DWD forecast after MeteoSwiss */
+  kind?: 'wms'
 }
 
 export function sanitizeAndFilterFrames(

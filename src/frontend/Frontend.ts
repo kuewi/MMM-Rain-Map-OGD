@@ -8,8 +8,8 @@ import {
   RainFrame
 } from './Utils'
 import { calculateRetryDelay } from './Retry'
-import { DWD_WMS_URL, dwdTimeframes } from './Dwd'
-import { Config } from '../types/Config'
+import { DWD_WMS_URL, dwdForecastAfter, dwdTimeframes } from './Dwd'
+import { Config, LocalForecastConfig } from '../types/Config'
 import { WeatherPayload, CurrentWeatherPayload, OpenWeatherPayload } from '../types/MagicMirror'
 
 // Global or injected variable declarations
@@ -42,6 +42,24 @@ const radarProviders = {
     attribution: 'Quelle: Deutscher Wetterdienst'
   }
 } as const
+
+interface LocalBar {
+  start: number
+  end: number
+  mm: number | null
+  q10: number | null
+  q90: number | null
+}
+
+interface LocalForecastPayload {
+  requestId: string
+  ok: boolean
+  error?: string
+  point?: { id: string; type: string; name: string; postalCode?: string }
+  run?: number
+  bars?: LocalBar[]
+  attribution?: string
+}
 
 interface HelperFramesPayload {
   requestId: string
@@ -108,7 +126,9 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
     frameIntervalMinutes: 10, // Used by meteoswiss and dwd, which publish every 5 minutes
     showAttribution: true,
     dwdLayer: 'dwd:Radar_rv_product_1x1km_ger',
-    dwdDelayMinutes: 10
+    dwdDelayMinutes: 10,
+    forecastProvider: null, // 'dwd': continue MeteoSwiss frames with the DWD nowcast (up to +2 h)
+    localForecast: null // e.g. { postalCode: 5210, hours: 6 }: hourly MeteoSwiss local forecast below the map
   },
 
   /**
@@ -152,7 +172,17 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
     isHiddenDueToNoRain: false,
     imageBounds: null,
     helperRequestId: 0,
-    pendingHelper: null
+    pendingHelper: null,
+    localDiv: null,
+    localTimer: null,
+    localPayload: null
+  },
+
+  getTranslations() {
+    return {
+      en: 'translations/en.json',
+      de: 'translations/de.json'
+    }
   },
 
   getStyles() {
@@ -203,8 +233,24 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
     if (this.config.showAttribution) {
       const attributionDiv = document.createElement('div')
       attributionDiv.classList.add('rain-map-attribution')
-      attributionDiv.textContent = `${getRadarProvider(this.config).attribution} | Map: © OpenStreetMap`
+      const sources: string[] = [getRadarProvider(this.config).attribution]
+      if (this.config.provider === 'meteoswiss' && this.config.forecastProvider === 'dwd') {
+        sources.push(radarProviders.dwd.attribution)
+      }
+      attributionDiv.textContent = `${sources.join(' | ')} | Map: © OpenStreetMap`
       app.appendChild(attributionDiv)
+    }
+
+    // Hourly local forecast below the map
+    if (this.config.localForecast) {
+      const localDiv = document.createElement('div')
+      localDiv.classList.add('rain-map-local')
+      localDiv.style.width = this.config.mapWidth
+      this.runtimeData.localDiv = localDiv
+      if (this.runtimeData.localPayload) {
+        this.renderLocalForecast(this.runtimeData.localPayload)
+      }
+      app.appendChild(localDiv)
     }
 
     // Temporary add app-wrapper to body, otherwise leaflet won't initialize correctly
@@ -313,6 +359,159 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
 
     this.startUpdateLoop()
     this.play()
+    this.startLocalForecastLoop()
+  },
+
+  startLocalForecastLoop() {
+    if (this.runtimeData.localTimer) {
+      clearTimeout(this.runtimeData.localTimer)
+      this.runtimeData.localTimer = null
+    }
+    const options: LocalForecastConfig | null | undefined = this.config.localForecast
+    if (!options) {
+      return
+    }
+    void this.requestLocalForecast(options).then((payload: LocalForecastPayload) => {
+      if (payload.ok) {
+        this.runtimeData.localPayload = payload
+      } else {
+        this.reportToServer(`local forecast unavailable: ${payload.error}`)
+      }
+      this.renderLocalForecast(payload)
+      const minutes = Math.max(5, Number(options.updateIntervalMinutes) || 15)
+      this.runtimeData.localTimer = setTimeout(() => this.startLocalForecastLoop(), minutes * 60000)
+    })
+  },
+
+  requestLocalForecast(options: LocalForecastConfig): Promise<LocalForecastPayload> {
+    const requestId = `${this.identifier}-local-${++this.runtimeData.helperRequestId}`
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        this.runtimeData.pendingHelper.delete(requestId)
+        resolve({ requestId, ok: false, error: 'timeout' })
+      }, 180000)
+      this.runtimeData.pendingHelper.set(requestId, (payload: LocalForecastPayload) => {
+        clearTimeout(timer)
+        resolve(payload)
+      })
+      this.sendSocketNotification('RAINMAP_OGD_LOCAL_REQUEST', {
+        requestId,
+        options: {
+          postalCode: options.postalCode,
+          pointName: options.pointName,
+          pointId: options.pointId,
+          pointTypeId: options.pointTypeId,
+          hours: options.hours ?? 6,
+          showRange: options.showRange ?? true
+        }
+      })
+    })
+  },
+
+  renderLocalForecast(payload: LocalForecastPayload) {
+    const container: HTMLElement | null = this.runtimeData.localDiv
+    if (!container) {
+      return
+    }
+    const options: LocalForecastConfig = this.config.localForecast || {}
+
+    if (!payload.ok || !payload.bars || payload.bars.length === 0) {
+      // Keep showing the last good forecast if there is one
+      if (this.runtimeData.localPayload && this.runtimeData.localPayload !== payload) {
+        this.renderLocalForecast(this.runtimeData.localPayload)
+        return
+      }
+      container.textContent = ''
+      const info = document.createElement('div')
+      info.classList.add('rain-map-local-title')
+      info.textContent = this.translate('LOCAL_UNAVAILABLE')
+      container.appendChild(info)
+      return
+    }
+    container.textContent = ''
+
+    const now = Date.now()
+    const bars = payload.bars.filter((b) => b.end > now)
+    if (bars.length === 0) {
+      return
+    }
+    const hourLabel = (ms: number) =>
+      new Date(ms).toLocaleTimeString([], {
+        hour: '2-digit',
+        hour12: this.config.timeFormat !== 24,
+        timeZone: this.config.timezone || undefined
+      })
+    const name = payload.point?.name || ''
+    const title = document.createElement('div')
+    title.classList.add('rain-map-local-title')
+    const template = options.title || this.translate('LOCAL_TITLE', { name, hours: String(bars.length) })
+    title.textContent = template.replace('{name}', name).replace('{hours}', String(bars.length))
+    container.appendChild(title)
+
+    const showRange = options.showRange !== false
+    const total = bars.reduce((sum, b) => sum + (b.mm || 0), 0)
+    const rangeMax = showRange ? bars.reduce((max, b) => Math.max(max, b.q90 || 0), 0) : 0
+    if (total < 0.05 && rangeMax < 0.1) {
+      const dry = document.createElement('div')
+      dry.classList.add('rain-map-local-dry')
+      dry.textContent = this.translate('LOCAL_DRY', { time: hourLabel(bars[bars.length - 1].end) })
+      container.appendChild(dry)
+      return
+    }
+
+    const scale = Math.max(
+      Number(options.minScaleMm) || 2,
+      ...bars.map((b) => Math.max(b.mm || 0, showRange ? b.q90 || 0 : 0))
+    )
+    const row = document.createElement('div')
+    row.classList.add('rain-map-local-bars')
+    for (const bar of bars) {
+      const mm = bar.mm || 0
+      const cell = document.createElement('div')
+      cell.classList.add('rain-map-local-bar')
+
+      const column = document.createElement('div')
+      column.classList.add('rain-map-local-column')
+      const height = Math.min(100, (mm / scale) * 100)
+      if (mm >= 0.1) {
+        const value = document.createElement('span')
+        value.classList.add('rain-map-local-value')
+        value.textContent = mm.toFixed(1)
+        value.style.bottom = `${height}%`
+        column.appendChild(value)
+      }
+      const fill = document.createElement('div')
+      fill.classList.add('rain-map-local-fill')
+      fill.style.height = `${height}%`
+      if (mm >= 2.5) {
+        fill.classList.add('heavy')
+      } else if (mm >= 0.5) {
+        fill.classList.add('moderate')
+      }
+      column.appendChild(fill)
+      if (showRange && bar.q90 !== null && bar.q90 > 0) {
+        const range = document.createElement('div')
+        range.classList.add('rain-map-local-range')
+        const low = Math.min(100, ((bar.q10 || 0) / scale) * 100)
+        const high = Math.min(100, (bar.q90 / scale) * 100)
+        range.style.bottom = `${low}%`
+        range.style.height = `${Math.max(1, high - low)}%`
+        column.appendChild(range)
+      }
+      cell.appendChild(column)
+
+      const hour = document.createElement('span')
+      hour.classList.add('rain-map-local-hour')
+      hour.textContent = hourLabel(bar.start)
+      cell.appendChild(hour)
+      row.appendChild(cell)
+    }
+    container.appendChild(row)
+
+    const unit = document.createElement('div')
+    unit.classList.add('rain-map-local-unit')
+    unit.textContent = this.translate('LOCAL_TOTAL', { total: total.toFixed(1) })
+    container.appendChild(unit)
   },
 
   startUpdateLoop() {
@@ -449,6 +648,15 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
         this.runtimeData.imageBounds = result.bounds
         historyFrames = (result.frames || []).map((f: { time: number; url: string }) => ({ time: f.time, path: f.url }))
         forecastFrames = []
+        const newest = historyFrames.at(-1)
+        if (this.config.forecastProvider === 'dwd' && newest && this.config.maxForecastFrames > 0) {
+          forecastFrames = dwdForecastAfter(
+            newest.time * 1000,
+            this.config.maxForecastFrames,
+            this.config.frameIntervalMinutes,
+            this.config.dwdDelayMinutes
+          ).map((f) => ({ ...f, kind: 'wms' as const }))
+        }
       } else if (provider === 'dwd') {
         ;({ historyFrames, forecastFrames } = dwdTimeframes(
           this.config.maxHistoryFrames,
@@ -511,26 +719,33 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
   },
 
   createRadarLayer(timeframe: RainFrame, tileUrl: string, provider: string, opacity: number): L.Layer {
+    if (timeframe.kind === 'wms') {
+      return this.createWmsLayer(timeframe, opacity)
+    }
     if (provider === 'meteoswiss' && this.runtimeData.imageBounds) {
       return new L.ImageOverlay(timeframe.path, this.runtimeData.imageBounds, { opacity, zIndex: 2 })
     }
     if (provider === 'dwd') {
-      return new L.TileLayer.WMS(tileUrl, {
-        layers: this.config.dwdLayer,
-        format: 'image/png',
-        transparent: true,
-        version: '1.3.0',
-        tileSize: 256,
-        opacity,
-        zIndex: 2,
-        time: timeframe.path
-      } as L.WMSOptions)
+      return this.createWmsLayer(timeframe, opacity, tileUrl)
     }
     return new L.TileLayer(`${tileUrl}${timeframe.path}/256/{z}/{x}/{y}/${this.config.colorScheme}/1_1.png`, {
       tileSize: 256,
       opacity,
       zIndex: 2
     })
+  },
+
+  createWmsLayer(timeframe: RainFrame, opacity: number, tileUrl: string = DWD_WMS_URL): L.Layer {
+    return new L.TileLayer.WMS(tileUrl, {
+      layers: this.config.dwdLayer,
+      format: 'image/png',
+      transparent: true,
+      version: '1.3.0',
+      tileSize: 256,
+      opacity,
+      zIndex: 2,
+      time: timeframe.path
+    } as L.WMSOptions)
   },
 
   reportToServer(message: string) {
@@ -561,8 +776,8 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
     })
   },
 
-  socketNotificationReceived(notification: string, payload: HelperFramesPayload) {
-    if (notification !== 'RAINMAP_OGD_FRAMES' || !payload?.requestId) {
+  socketNotificationReceived(notification: string, payload: HelperFramesPayload | LocalForecastPayload) {
+    if ((notification !== 'RAINMAP_OGD_FRAMES' && notification !== 'RAINMAP_OGD_LOCAL') || !payload?.requestId) {
       return
     }
     const callback = this.runtimeData.pendingHelper?.get(payload.requestId)

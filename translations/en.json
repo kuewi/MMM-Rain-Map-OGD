@@ -1,0 +1,6 @@
+{
+  "LOCAL_TITLE": "Rain in {name}, next {hours} h",
+  "LOCAL_DRY": "No rain expected until {time}",
+  "LOCAL_TOTAL": "mm per hour, total {total} mm",
+  "LOCAL_UNAVAILABLE": "Local forecast unavailable"
+}

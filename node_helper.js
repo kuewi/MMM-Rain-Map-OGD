@@ -12,10 +12,12 @@
 const NodeHelper = require('node_helper')
 const Log = require('logger')
 const { MeteoSwissSource } = require('./backend/meteoswiss')
+const { LocalForecastSource } = require('./backend/localforecast')
 
 module.exports = NodeHelper.create({
   start() {
     this.meteoswiss = new MeteoSwissSource({ log: Log })
+    this.localForecast = new LocalForecastSource({ log: Log })
     this.expressApp.get('/MMM-Rain-Map-OGD/meteoswiss/:name', (req, res) => {
       const name = String(req.params.name).replace(/\.png$/, '')
       const png = this.meteoswiss.getImage(name)
@@ -33,6 +35,10 @@ module.exports = NodeHelper.create({
   async socketNotificationReceived(notification, payload) {
     if (notification === 'RAINMAP_OGD_CLIENT_LOG') {
       Log.log(`MMM-Rain-Map-OGD [browser ${payload?.identifier}]: ${payload?.message}`)
+      return
+    }
+    if (notification === 'RAINMAP_OGD_LOCAL_REQUEST') {
+      await this.handleLocalForecast(payload)
       return
     }
     if (notification !== 'RAINMAP_OGD_FRAMES_REQUEST' || payload?.provider !== 'meteoswiss') {
@@ -57,6 +63,22 @@ module.exports = NodeHelper.create({
     } catch (err) {
       Log.error('MMM-Rain-Map-OGD: MeteoSwiss request failed', err)
       this.sendSocketNotification('RAINMAP_OGD_FRAMES', { requestId, ok: false, error: String(err.message || err) })
+    }
+  },
+
+  async handleLocalForecast(payload) {
+    const { requestId, options } = payload || {}
+    try {
+      const result = await this.localForecast.getForecast(options || {})
+      const total = result.bars.reduce((sum, b) => sum + (b.mm || 0), 0)
+      Log.log(
+        `MMM-Rain-Map-OGD: local forecast ${result.point.name} (${result.point.postalCode || result.point.id}), ` +
+          `run ${new Date(result.run).toISOString()}, ${result.bars.length} h, ${total.toFixed(1)} mm`
+      )
+      this.sendSocketNotification('RAINMAP_OGD_LOCAL', { requestId, ok: true, ...result })
+    } catch (err) {
+      Log.error('MMM-Rain-Map-OGD: local forecast failed', err)
+      this.sendSocketNotification('RAINMAP_OGD_LOCAL', { requestId, ok: false, error: String(err.message || err) })
     }
   }
 })

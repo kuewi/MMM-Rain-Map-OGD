@@ -40,10 +40,13 @@ const config = {
       position: 'bottom_left',
       config: {
         provider: 'meteoswiss',
+        forecastProvider: 'dwd',
         maxHistoryFrames: 6,
+        maxForecastFrames: 12,
         frameIntervalMinutes: 10,
         mapPositions: [{ lat: 47.48, lng: 8.21, zoom: 8 }],
-        markers: [{ lat: 47.48, lng: 8.21, color: 'red' }]
+        markers: [{ lat: 47.48, lng: 8.21, color: 'red' }],
+        localForecast: { postalCode: 5210, hours: 6 }
       }
     },
     {

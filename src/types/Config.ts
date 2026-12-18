@@ -29,6 +29,20 @@ export interface Config {
   showAttribution: boolean
   dwdLayer: string
   dwdDelayMinutes: number
+  forecastProvider?: 'dwd' | null
+  localForecast?: LocalForecastConfig | null
+}
+
+export interface LocalForecastConfig {
+  postalCode?: number | string
+  pointName?: string
+  pointId?: number | string
+  pointTypeId?: number | string
+  hours?: number
+  showRange?: boolean
+  updateIntervalMinutes?: number
+  minScaleMm?: number
+  title?: string
 }
 
 export interface Marker {

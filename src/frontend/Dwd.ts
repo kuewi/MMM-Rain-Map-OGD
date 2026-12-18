@@ -43,3 +43,28 @@ export function dwdTimeframes(
 
   return { historyFrames, forecastFrames }
 }
+
+/**
+ * DWD forecast frames that continue another radar source.
+ * Starts one interval after `startMs` (the newest frame of that source) and
+ * stops at the end of the DWD nowcast (two hours after its newest analysis).
+ */
+export function dwdForecastAfter(
+  startMs: number,
+  maxFrames: number,
+  intervalMinutes: number,
+  delayMinutes: number,
+  now: number = Date.now()
+): DwdTimeframe[] {
+  const step = DWD_STEP_MINUTES * 60000
+  const interval = Math.max(DWD_STEP_MINUTES, Math.round(intervalMinutes / DWD_STEP_MINUTES) * DWD_STEP_MINUTES) * 60000
+  const latest = Math.floor((now - Math.max(0, delayMinutes) * 60000) / step) * step
+  const end = latest + DWD_MAX_FORECAST_MINUTES * 60000
+  const first = Math.floor(startMs / step) * step + interval
+
+  const frames: DwdTimeframe[] = []
+  for (let t = first; frames.length < Math.max(0, maxFrames) && t <= end; t += interval) {
+    frames.push({ time: t / 1000, path: new Date(t).toISOString() })
+  }
+  return frames
+}

@@ -96,16 +96,29 @@ class MeteoSwissSource {
     return frames.sort((a, b) => a.time - b.time)
   }
 
+  /** Downloads a file; a stalled download is retried once. */
+  async download(frame) {
+    let lastError
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const res = await this.fetch(frame.href, { signal: AbortSignal.timeout(20000) })
+        if (!res.ok) {
+          throw new Error(`Download of ${frame.name} failed: ${res.status}`)
+        }
+        return Buffer.from(await res.arrayBuffer())
+      } catch (err) {
+        lastError = err
+      }
+    }
+    throw lastError
+  }
+
   async renderFrame(frame) {
     const cached = this.images.get(frame.name)
     if (cached) {
       return cached
     }
-    const res = await this.fetch(frame.href, { signal: AbortSignal.timeout(30000) })
-    if (!res.ok) {
-      throw new Error(`Download of ${frame.name} failed: ${res.status}`)
-    }
-    const decoded = await decodeOdim(Buffer.from(await res.arrayBuffer()))
+    const decoded = await decodeOdim(await this.download(frame))
     const key = `${decoded.grid.east0},${decoded.grid.north0},${decoded.grid.dx},${decoded.grid.dy},${decoded.width},${decoded.height},${this.imageWidth}`
     if (!this.projection || this.projection.key !== key) {
       this.projection = buildProjection(decoded, this.imageWidth)

@@ -31,6 +31,10 @@ module.exports = NodeHelper.create({
   },
 
   async socketNotificationReceived(notification, payload) {
+    if (notification === 'RAINMAP_OGD_CLIENT_LOG') {
+      Log.log(`MMM-Rain-Map-OGD [browser ${payload?.identifier}]: ${payload?.message}`)
+      return
+    }
     if (notification !== 'RAINMAP_OGD_FRAMES_REQUEST' || payload?.provider !== 'meteoswiss') {
       return
     }

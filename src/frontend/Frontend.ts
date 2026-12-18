@@ -244,6 +244,20 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
     this.runtimeData.radarLayers = new Map()
     this.runtimeData.pendingHelper = new Map()
 
+    // Report the browser side to the server log, where it is easy to read on a mirror
+    this.reportToServer(`started with provider ${this.config.provider || 'rainviewer'}`)
+    window.addEventListener('error', (event: ErrorEvent) => {
+      if (String(event.filename || '').includes('MMM-Rain-Map-OGD')) {
+        this.reportToServer(`browser error: ${event.message} (${event.filename}:${event.lineno})`)
+      }
+    })
+    window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+      const reason = event.reason instanceof Error ? event.reason.stack || event.reason.message : String(event.reason)
+      if (reason.includes('MMM-Rain-Map-OGD') || reason.includes('Rain-Map')) {
+        this.reportToServer(`unhandled rejection: ${reason}`)
+      }
+    })
+
     if ((this.config.substitudeModules?.length || 0) > 0 && (this.config.substituteModules?.length || 0) === 0) {
       Log.warn(
         'MMM-Rain-Map-OGD: config key "substitudeModules" is deprecated. Please use "substituteModules" instead.'
@@ -429,6 +443,7 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
         const result: HelperFramesPayload = await this.requestHelperFrames()
         if (!result.ok || !result.bounds) {
           Log.error('MMM-Rain-Map-OGD: MeteoSwiss frames unavailable', result.error)
+          this.reportToServer(`MeteoSwiss frames unavailable: ${result.error}`)
           return
         }
         this.runtimeData.imageBounds = result.bounds
@@ -457,6 +472,7 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
       this.runtimeData.retryCount = 0
       this.runtimeData.nextRetryDelay = 0
       Log.error('Error fetching radar data', err)
+      this.reportToServer(`loading radar data failed: ${err instanceof Error ? err.stack || err.message : String(err)}`)
     }
   },
 
@@ -515,6 +531,14 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
       opacity,
       zIndex: 2
     })
+  },
+
+  reportToServer(message: string) {
+    try {
+      this.sendSocketNotification('RAINMAP_OGD_CLIENT_LOG', { identifier: this.identifier, message })
+    } catch {
+      // Logging must never break the module
+    }
   },
 
   requestHelperFrames(): Promise<HelperFramesPayload> {
@@ -602,6 +626,7 @@ Module.register<Config>('MMM-Rain-Map-OGD', {
       }
 
       Log.log(`MMM-Rain-Map-OGD: loaded ${this.runtimeData.timeframes.length} ${provider} frames.`)
+      this.reportToServer(`showing ${this.runtimeData.timeframes.length} ${provider} frames`)
     }
   },
 

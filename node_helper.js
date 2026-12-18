@@ -37,6 +37,11 @@ module.exports = NodeHelper.create({
     const { requestId, count, intervalMinutes } = payload
     try {
       const result = await this.meteoswiss.getFrames(Math.max(1, count || 6), intervalMinutes || 10)
+      const last = result.frames.at(-1)
+      Log.log(
+        `MMM-Rain-Map-OGD: ${result.frames.length} MeteoSwiss frames ready` +
+          (last ? `, newest ${new Date(last.time * 1000).toISOString()}` : '')
+      )
       this.sendSocketNotification('RAINMAP_OGD_FRAMES', {
         requestId,
         ok: true,

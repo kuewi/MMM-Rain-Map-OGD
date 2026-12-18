@@ -26,7 +26,7 @@ export default defineConfig(
 
   // Backend (node_helper and radar sources)
   {
-    files: ['node_helper.js', 'backend/**/*.js'],
+    files: ['node_helper.js', 'backend/**/*.js', 'tools/**/*.js'],
     extends: [eslint.configs.recommended],
     languageOptions: {
       sourceType: 'commonjs',
@@ -36,7 +36,9 @@ export default defineConfig(
         process: 'readonly',
         Buffer: 'readonly',
         console: 'readonly',
-        globalThis: 'readonly'
+        globalThis: 'readonly',
+        fetch: 'readonly',
+        AbortSignal: 'readonly'
       }
     }
   },

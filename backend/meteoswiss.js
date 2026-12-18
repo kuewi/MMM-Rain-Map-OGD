@@ -78,7 +78,10 @@ class MeteoSwissSource {
     const days = [now, new Date(now.getTime() - 86400000)]
     let frames = []
     for (const day of days) {
-      const res = await this.fetch(STAC_ITEM_URL + itemIdForDate(day), { headers: { Accept: 'application/json' } })
+      const res = await this.fetch(STAC_ITEM_URL + itemIdForDate(day), {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(30000)
+      })
       if (res.status === 404) {
         continue
       }
@@ -98,7 +101,7 @@ class MeteoSwissSource {
     if (cached) {
       return cached
     }
-    const res = await this.fetch(frame.href)
+    const res = await this.fetch(frame.href, { signal: AbortSignal.timeout(30000) })
     if (!res.ok) {
       throw new Error(`Download of ${frame.name} failed: ${res.status}`)
     }
